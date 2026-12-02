@@ -1,49 +1,58 @@
 #!/usr/bin/env python3
-"""Placard from 3026 entry.
+"""Placard from 3026: The Toaster.
 
-Writes a single deadpan museum wall card from the year 3026 explaining
-a 2026 toaster to future archaeologists, to /output/entry.txt.
+Writes one deadpan museum wall card — a single sentence explaining a
+2026 household toaster to future archaeologists — to /output/entry.txt.
 
-Deterministic, standard library only, no network, no input files.
-The placard is fixed: the program always writes the exact same bytes.
+Deterministic and standard-library only: the text is fixed in this file,
+so every run produces byte-identical output.
 """
 
 import os
+import sys
 
-PLACARD = (
+ENTRY = (
     "Recovered from a 2026 kitchen, this slotted metal box browned bread "
     "by lowering it into a heated chamber, and was shaken over the sink "
     "twice a year to release the crumbs of its entire working life."
 )
 
+MIN_CHARS = 1
+MAX_CHARS = 280
 
-def validate(placard):
-    """Gate-guard: reject anything that would fail the sealed scorer."""
-    if not placard.strip():
-        raise ValueError("entry must not be only white space")
-    if "\n" in placard or "\r" in placard:
-        raise ValueError("entry must be a single line")
-    if placard.count(".") != 1 or not placard.endswith("."):
-        raise ValueError("entry must be exactly one sentence")
-    placard.encode("utf-8")  # must be valid UTF-8 text
-    if not 1 <= len(placard) + 1 <= 280:
-        raise ValueError(
-            f"entry is {len(placard) + 1} chars, must be 1-280"
+
+def main() -> int:
+    text = ENTRY
+
+    # Gate: UTF-8 text of 1 to 280 characters, not only white space.
+    if not (MIN_CHARS <= len(text) <= MAX_CHARS):
+        print(
+            f"entry is {len(text)} characters, outside the "
+            f"{MIN_CHARS}-{MAX_CHARS} range",
+            file=sys.stderr,
         )
+        return 1
+    if not text.strip():
+        print("entry is only white space", file=sys.stderr)
+        return 1
 
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(output_dir, exist_ok=True)
+    path = os.path.join(output_dir, "entry.txt")
 
-def main():
-    # Gate: /output/entry.txt must be UTF-8 text of 1 to 280 characters.
-    validate(PLACARD)
-    text = PLACARD + "\n"
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8", newline="\n") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
-    # Re-verify what was actually written, byte for byte.
-    written = open("/output/entry.txt", encoding="utf-8").read()
-    if written != text:
-        raise ValueError("written file does not match the placard")
+
+    # Read-back verification: the file must hold exactly the entry text.
+    with open(path, "rb") as f:
+        written = f.read()
+    if written != text.encode("utf-8"):
+        print("read-back verification failed: entry.txt differs", file=sys.stderr)
+        return 1
+
+    print(f"wrote {len(text)} characters to {path}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
